@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sistema Hospitalar Integrado</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏥 Prontuário Eletrônico & Gestão Hospitalar</h1>
+            <p>Sistema completo de controle de pacientes, médicos, agendamentos e prontuários.</p>
+        </header>
+
+        <!-- Mensagens Flash / Alertas -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alerts">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Seção de Cadastros -->
+        <div class="grid-forms">
+            <!-- Novo Paciente -->
+            <div class="card">
+                <h3>👤 Cadastrar Paciente</h3>
+                <form action="{{ url_for('add_paciente') }}" method="POST">
+                    <div class="form-group">
+                        <label>Nome Completo</label>
+                        <input type="text" name="nome" placeholder="Ex: João da Silva" required>
+                    </div>
+                    <div class="form-group">
+                        <label>CPF</label>
+                        <input type="text" name="cpf" placeholder="000.000.000-00" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Alergias Conhecidas</label>
+                        <input type="text" name="alergias" placeholder="Ex: Dipirona, Poeira">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Salvar Paciente</button>
+                </form>
+            </div>
+
+            <!-- Novo Médico -->
+            <div class="card">
+                <h3>🩺 Cadastrar Médico</h3>
+                <form action="{{ url_for('add_medico') }}" method="POST">
+                    <div class="form-group">
+                        <label>Nome do Médico</label>
+                        <input type="text" name="nome" placeholder="Ex: Dr. House" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Especialidade</label>
+                        <input type="text" name="especialidade" placeholder="Ex: Neurologia" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Salvar Médico</button>
+                </form>
+            </div>
+
+            <!-- Agendar Consulta -->
+            <div class="card full-width">
+                <h3>📅 Agendar Nova Consulta</h3>
+                <form action="{{ url_for('agendar_consulta') }}" method="POST" class="form-inline">
+                    <div class="form-group">
+                        <label>Paciente</label>
+                        <select name="id_paciente" required>
+                            <option value="">Selecione o paciente...</option>
+                            {% for p in pacientes %}
+                                <option value="{{ p.id }}">{{ p.nome }} (CPF: {{ p.cpf }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Médico</label>
+                        <select name="id_medico" required>
+                            <option value="">Selecione o médico...</option>
+                            {% for m in medicos %}
+                                <option value="{{ m.id }}">{{ m.nome }} - {{ m.especialidade }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Data e Hora</label>
+                        <input type="datetime-local" name="data_hora" required>
+                    </div>
+                    <button type="submit" class="btn btn-success">Agendar Consulta</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Listas de Gerenciamento (Pacientes) -->
+        <div class="section-tables">
+            <h2>👥 Pacientes Cadastrados</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Nome</th><th>CPF</th><th>Alergias</th><th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pacientes %}
+                        <tr>
+                            <td>{{ p.id }}</td>
+                            <td><strong>{{ p.nome }}</strong></td>
+                            <td>{{ p.cpf }}</td>
+                            <td><span class="badge badge-warning">{{ p.alergias }}</span></td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-info" onclick="toggleEdit({{ p.id }})">Editar</button>
+                                <a href="{{ url_for('excluir_paciente', id=p.id) }}" class="btn btn-sm btn-danger" onclick="return confirm('Excluir paciente?')">Excluir</a>
+                            </td>
+                        </tr>
+                        <tr id="edit-row-{{ p.id }}" class="edit-row" style="display:none;">
+                            <td colspan="5">
+                                <form action="{{ url_for('editar_paciente', id=p.id) }}" method="POST" class="form-inline-edit">
+                                    <input type="text" name="nome" value="{{ p.nome }}" required>
+                                    <input type="text" name="cpf" value="{{ p.cpf }}" required>
+                                    <input type="text" name="alergias" value="{{ p.alergias }}">
+                                    <button type="submit" class="btn btn-sm btn-success">Salvar</button>
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleEdit({{ p.id }})">Cancelar</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center">Nenhum paciente cadastrado.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tabela de Consultas e Prontuários -->
+        <div class="section-tables">
+            <h2>📋 Agenda de Consultas & Prontuários</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data/Hora</th>
+                            <th>Paciente & Alergias</th>
+                            <th>Médico</th>
+                            <th>Diagnóstico / Prontuário</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in consultas %}
+                        <tr>
+                            <td>{{ c.data_hora.replace('T', ' ') }}</td>
+                            <td>
+                                <strong>{{ c.paciente_ref.nome }}</strong><br>
+                                <small style="color: #dc2626;">⚠️ Alergias: {{ c.paciente_ref.alergias }}</small>
+                            </td>
+                            <td>{{ c.medico_ref.nome }}<br><small>{{ c.medico_ref.especialidade }}</small></td>
+                            <td>
+                                <form action="{{ url_for('atender_consulta', id=c.id) }}" method="POST" class="form-diagnostico">
+                                    <input type="text" name="diagnostico" value="{{ c.diagnostico }}" required>
+                                    <button type="submit" class="btn btn-sm btn-primary">Atualizar</button>
+                                </form>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('excluir_consulta', id=c.id) }}" class="btn btn-sm btn-danger" onclick="return confirm('Deseja cancelar esta consulta?')">Cancelar</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="5" class="text-center">Nenhuma consulta agendada.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleEdit(id) {
+            const row = document.getElementById('edit-row-' + id);
+            row.style.display = row.style.display === 'none' ? 'table-row' : 'none';
+        }
+    </script>
+</body>
+</html>
